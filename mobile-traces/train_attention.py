@@ -356,7 +356,7 @@ def main():
             total_loss += loss.item() * len(batch)
 
             torch.nn.utils.clip_grad_norm_(
-                model.paramters(), 1.0
+                model.parameters(), 1.0
             )
             optimizer.step()
 
