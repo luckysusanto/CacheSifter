@@ -5,3 +5,6 @@ mobile-traces/traces/*.csv
 
 *env
 *temp
+
+/attention-stage*.pt
+/results/attention/**/*.pt

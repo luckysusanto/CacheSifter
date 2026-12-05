@@ -151,8 +151,15 @@ def main():
     parser.add_argument("--max-operations", type=int, default=512)
     parser.add_argument("--output", default=None)
     parser.add_argument("--evaluate-test", action="store_true")
+    parser.add_argument("--batch-size", type=int, default=1)
+    parser.add_argument("--split-seed", type=int, default=42)
 
     args = parser.parse_args()
+
+    if args.batch_size < 1:
+        parser.error("batch-size must be positive!")
+
+    print("Configuration:", vars(args))
 
     # check that certain values are positive
     if args.epochs < 1 or args.max_operations < 1 or args.lr <= 0:
@@ -163,7 +170,7 @@ def main():
     torch.set_num_threads(1)
 
     examples = load_examples(args.traces, args.stage, args.max_operations)
-    train, validation, test = split_examples(examples, args.seed)
+    train, validation, test = split_examples(examples, args.split_seed)
 
     splits = {
         "train": train,
@@ -204,29 +211,28 @@ def main():
         random.shuffle(train)
         total_loss = 0.0
 
-        for _, operations, label in train:
-            # clears the gradient left over from the previous training example
+        for start in range(0, len(train), args.batch_size):
+            # divide the training set into batches 
+            batch = train[start:start + args.batch_size]
+            # reset gradient for each batch
             optimizer.zero_grad()
 
-            scores, _ = model(operations)
-            target = torch.tensor([label], dtype=torch.long)
-            # unsqueeze adds a batch dimension
-            # so that each row represents one training example
-            # (our mini-batch contains a single training example, for now)
-            loss = loss_function(scores.unsqueeze(0), target)
+            for _, operations, label in batch:
+                scores, _ = model(operations)
+                target = torch.tensor([label], dtype=torch.long)
+                loss = loss_function(scores.unsqueeze(0), target)
 
-            if not torch.isfinite(loss):
-                raise ValueError("Nonfinite training loss")
+                if not torch.isfinite(loss):
+                    raise ValueError("Nonfinite training loss")
 
-            loss.backward()
-            # scales down the stored gradients if their combined 
-            # magnitude exceeds 1.0
+                # we want to minimize the average batch loss!    
+                (loss / len(batch)).backward()
+
+                # Accumulate unscaled losses for reporting.
+                total_loss += loss.item()
+
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-
             optimizer.step()
-
-            # extract the loss value
-            total_loss += loss.item()
 
         validation_loss, _, _ = evaluate(
             model, validation, loss_function
