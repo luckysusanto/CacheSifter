@@ -153,11 +153,15 @@ def main():
     parser.add_argument("--evaluate-test", action="store_true")
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--split-seed", type=int, default=42)
+    parser.add_argument("--classifier-size", type=int, default=32)
 
     args = parser.parse_args()
 
     if args.batch_size < 1:
         parser.error("batch-size must be positive!")
+
+    if args.classifier_size < 1:
+        parser.error("classifier-size must be positive")
 
     print("Configuration:", vars(args))
 
@@ -189,7 +193,7 @@ def main():
         })
 
     # hidden size by default is 16
-    model = Attention()
+    model = Attention(classifier_size=args.classifier_size)
     # my batch size is 1 file lol, try full-batch and mini-batch later 
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
     # we pass the raw scores to CEloss, which applies softmax to calculate probabilities
@@ -234,12 +238,22 @@ def main():
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimizer.step()
 
+        # evaluate training loss at the end of each epoch
+        train_eval_loss, _, _ = evaluate(
+            model, train, loss_function
+        )
         validation_loss, _, _ = evaluate(
             model, validation, loss_function
         )
 
+        # train_online is the average loss while parameters are changing
+        # train_eval is the training loss at the end of epoch
+        # validation is the validation loss
+        # for detecting overfitting, we should use train_eval vs validation
         print(
-            f"Epoch {epoch}: train={total_loss / len(train):.4f}, "
+            f"Epoch {epoch}: "
+            f"train_online={total_loss / len(train):.4f}, "
+            f"train_eval={train_eval_loss:.4f}, "
             f"validation={validation_loss:.4f}"
         )
 

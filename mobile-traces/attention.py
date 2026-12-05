@@ -8,7 +8,7 @@ class Attention(nn.Module):
     # define the attention model layers (without specifying how data)
     # moves between the layers
     # hidden_size=16 sets the default internal representation size
-    def __init__(self, hidden_size=16):
+    def __init__(self, hidden_size=16, classifier_size=32):
         super().__init__()
 
         # each nn.Linear(5, 16) learns to transform 5 input numbers
@@ -23,9 +23,9 @@ class Attention(nn.Module):
 
         # this transforms a 16-number representation into two class (raw) scores
         self.classifier = nn.Sequential(
-            nn.Linear(hidden_size, 32),
+            nn.Linear(hidden_size, classifier_size),
             nn.ReLU(),
-            nn.Linear(32, 2),
+            nn.Linear(classifier_size, 2),
         )
 
     def forward(self, operations):
