@@ -22,7 +22,11 @@ class Attention(nn.Module):
         self.value = nn.Linear(5, hidden_size)
 
         # this transforms a 16-number representation into two class (raw) scores
-        self.classifier = nn.Linear(hidden_size, 2)
+        self.classifier = nn.Sequential(
+            nn.Linear(hidden_size, 32),
+            nn.ReLU(),
+            nn.Linear(32, 2),
+        )
 
     def forward(self, operations):
         """
