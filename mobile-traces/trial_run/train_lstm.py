@@ -1,12 +1,12 @@
+import argparse
+import copy
+import random
+
 import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
-
-import argparse
-import copy
-import random
 
 STAGES = {
     1: {'K': 20, 'target': 'is_bar'},
@@ -24,7 +24,7 @@ SPLITS = [
 
 class LSTMClassifier(nn.Module):
     def __init__(self, input_size, hidden_size, num_layers, n_static, output_size = 1):
-        super(LSTMClassifier, self).__init__()
+        super().__init__()
         self.hidden_size = hidden_size
         self.num_layers = num_layers
         self.lstm = nn.LSTM(input_size, hidden_size, num_layers, batch_first=True)
