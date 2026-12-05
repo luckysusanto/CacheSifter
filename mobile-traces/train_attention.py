@@ -154,6 +154,7 @@ def main():
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--split-seed", type=int, default=42)
     parser.add_argument("--classifier-size", type=int, default=32)
+    parser.add_argument("--fit-subset", type=int, default=0)
 
     args = parser.parse_args()
 
@@ -162,6 +163,9 @@ def main():
 
     if args.classifier_size < 1:
         parser.error("classifier-size must be positive")
+
+    if args.fit_subset < 0:
+        parser.error("fit-subset must be > 0")
 
     print("Configuration:", vars(args))
 
@@ -175,6 +179,39 @@ def main():
 
     examples = load_examples(args.traces, args.stage, args.max_operations)
     train, validation, test = split_examples(examples, args.split_seed)
+
+    if args.fit_subset:
+        if args.fit_subset > len(train):
+            raise ValueError("fit-subset exceeds the training-set")
+        
+        rng = random.Random(args.split_seed)
+        train = rng.sample(train, args.fit_subset)
+
+        groups = {}
+
+        for _, operations, label in train:
+            key = (
+                tuple(operations.shape),
+                operations.numpy().tobytes()
+            )
+            counts = groups.setdefault(key, [0, 0])
+            counts[label] += 1
+
+        unavoidable_errors = sum(
+            min(counts) for counts in groups.values()
+        )
+
+        ceiling = 1 - unavoidable_errors / len(train)
+
+        print(f"Diagnostic subset: {len(train)} files")
+        print(
+            "Accuracy ceiling from identical-input conflicts: "
+            f"{ceiling:.2%}"
+        )
+        print(
+            "Selecting checkpoints by training loss. "
+            "No held-out evaluation."
+        )
 
     splits = {
         "train": train,
@@ -239,29 +276,46 @@ def main():
             optimizer.step()
 
         # evaluate training loss at the end of each epoch
-        train_eval_loss, _, _ = evaluate(
+        train_eval_loss, labels, predictions = evaluate(
             model, train, loss_function
         )
-        validation_loss, _, _ = evaluate(
-            model, validation, loss_function
+
+        train_accuracy = sum(
+            actual == predicted
+            for actual, predicted in zip(labels, predictions) 
+        ) / len(labels)
+
+        message = (
+            f"Epoch {epoch}: "
+            f"train_online={total_loss / len(train):.4f}, "
+            f"train_eval={train_eval_loss:.4f}, "
+            f"train_accuracy={train_accuracy:.4f}"
         )
+
+        if args.fit_subset:
+            # this is just a diagnostic experiment to see if model CAN fit closely
+            selection_loss = train_eval_loss
+        else:
+            # Normal experiment: select using validation performance
+            validation_loss, _, _ = evaluate(
+                model, validation, loss_function
+            )
+            selection_loss = validation_loss
+            message += f", validation={validation_loss:.4f}"
+
+        print(message)
 
         # train_online is the average loss while parameters are changing
         # train_eval is the training loss at the end of epoch
         # validation is the validation loss
         # for detecting overfitting, we should use train_eval vs validation
-        print(
-            f"Epoch {epoch}: "
-            f"train_online={total_loss / len(train):.4f}, "
-            f"train_eval={train_eval_loss:.4f}, "
-            f"validation={validation_loss:.4f}"
-        )
 
-        if validation_loss < best_loss:
-            best_loss = validation_loss
+        if selection_loss < best_loss:
+            best_loss = selection_loss
             best_state = copy.deepcopy(model.state_dict())
             best_epoch = epoch
-
+        
+       
     if best_state is None:
         raise RuntimeError("No finite validation loss")
 
@@ -275,9 +329,13 @@ def main():
 
     # compare experiments using training and validation results.
     # evaluate the test set only when explicitly requested.
-    report_splits = {"train": train, "validation": validation}
-    if args.evaluate_test:
-        report_splits["test"] = test
+    report_splits = {"train": train}
+
+    if not args.fit_subset:
+        report_splits["validation"] = validation
+
+        if args.evaluate_test:
+            report_splits["test"] = test
 
     for split_name, data in report_splits.items():
         loss_value, labels, predictions = evaluate(
@@ -304,6 +362,10 @@ def main():
         "model_state": best_state,
         "config": vars(args),
         "best_epoch": best_epoch,
+        "selection_metric": (
+            "train_loss" if args.fit_subset else "validation_loss"
+        ),
+        "best_loss": best_loss,
         "class_names": names,
         "split_ids": {
             name: [example[0] for example in data]
