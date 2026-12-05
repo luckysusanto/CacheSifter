@@ -8,7 +8,7 @@ from sklearn.metrics import classification_report
 from sklearn.model_selection import train_test_split
 
 from attention import Attention
-from traces import CACHE_DIRECTORIES, group_by_inode, parse_lines
+from traces import CACHE_DIRECTORIES, group_by_inode, parse_lines, Entry
 
 def load_examples(paths, stage, max_operations):
     # the stage argument determines which classifier this training run builds
@@ -81,14 +81,19 @@ def load_examples(paths, stage, max_operations):
             operations = torch.tensor(rows, dtype=torch.float32)
 
             if not torch.isfinite(operations).all() or (operations < 0).any():
-                raise ValueError(f"somethig wrong")
+                raise ValueError("something wrong")
 
             examples.append(((path, inode), operations, label))
 
     print(f"Kept {len(examples)} files. Excluded: {skipped}")
     return examples
 
-def split_examples(examples, seed):
+GROUPED_EXAMPLE = ((str, int), list[Entry], int)
+def split_examples(examples: list[GROUPED_EXAMPLE], seed) -> (list[GROUPED_EXAMPLE], list[GROUPED_EXAMPLE], list[GROUPED_EXAMPLE]):
+    """
+    Performs a stratified split into train, test, validate.
+    Keeps the same inodes in the same group.
+    """
     labels = [example[2] for example in examples]
 
     if set(labels) != {0, 1}:
