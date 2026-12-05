@@ -163,6 +163,10 @@ def main():
     parser.add_argument("--decay-step", type=int, default=5)
     parser.add_argument("--decay-gamma", type=float, default=0.5)
     parser.add_argument("--batch-norm", action="store_true")
+    # prevents the learning rate from becoming too small
+    parser.add_argument("--min-lr", type=float, default=0.0)
+    # how many unsuccessful epochs we allow before stopping
+    parser.add_argument("--patience", type=int, default=0)
 
     args = parser.parse_args()
 
@@ -183,6 +187,15 @@ def main():
 
     if not 0 < args.decay_gamma < 1:
         parser.error("decay-gamma must be between 0 and 1")
+
+    if not 0 <= args.min_lr <= args.lr:
+        parser.error("min-lr must be between 0 and lr")
+
+    if args.patience < 0:
+        parser.error("patience must be nonnegative")
+
+    if args.decay_step < 1:
+        parser.error("decay-step must be positive")
 
     print("Configuration:", vars(args))
 
@@ -280,6 +293,11 @@ def main():
     best_loss = float("inf")
     best_state = None
     best_epoch = None
+
+    epochs_without_improvement = 0
+
+    output = args.output or f"attention-stage{args.stage}.pt"
+    Path(output).parent.mkdir(parents=True, exist_ok=True)
 
     for epoch in range(1, args.epochs + 1):
         # .train(), .eval() and .parameters() are inherited
@@ -400,9 +418,46 @@ def main():
             best_loss = selection_loss
             best_state = copy.deepcopy(model.state_dict())
             best_epoch = epoch
+            epochs_without_improvement = 0
+
+            # save immediately so an interrupted run retains the best model
+            torch.save({
+                "model_state": best_state,
+                "config": vars(args),
+                "best_epoch": best_epoch,
+                "best_loss": best_loss,
+                "selection_metric": (
+                    "train_loss" if args.fit_subset else "validation_loss"
+                ),
+                "class_names": (
+                    ["BAR", "non-BAR"] if args.stage == 1
+                    else ["transient", "long-lived"]
+                ),
+                "split_ids": {
+                    name: [example[0] for example in data]
+                    for name, data in splits.items()
+                },
+            }, output)
+
+        else:
+            epochs_without_improvement += 1
 
         if scheduler is not None:
             scheduler.step()
+
+            # prevent further decay below the chosen minimum
+            for group in optimizer.param_groups:
+                group["lr"] = max(group["lr"], args.min_lr)
+
+        if (
+            args.patience
+            and epochs_without_improvement >= args.patience
+        ):
+            print(
+                f"Early stopping at epoch {epoch}. "
+                f"Best epoch: {best_epoch}, loss: {best_loss:.4f}"
+            )
+            break
        
     if best_state is None:
         raise RuntimeError("No finite validation loss")
