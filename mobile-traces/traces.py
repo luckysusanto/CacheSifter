@@ -155,24 +155,42 @@ def file_io_stats_per_sec(grouped_entries: dict[int, Entry], num_sec: int = 91) 
         columns=["inode", "path", "k", "read_size", "read_count", "write_size", "write_count", "file_size", "active_period"],
     )
 
+def file_io_stats_and_labels_per_sec(grouped_entries: dict[int, Entry], num_sec: int = 91) -> pd.DataFrame:
+    lifetimes = file_lifetimes(grouped_entries)
+    lifetimes['is_BAR'] = lifetimes['lifetime'] < 20
+    lifetimes['is_LL'] = lifetimes['lifetime'] > 90
+    labels = lifetimes.drop(['lifetime', 'first_observed_path'], axis=1)
+    stats = file_io_stats_per_sec(grouped_entries, num_sec)
+    # `how=left` makes a left join; `validate=many_to_one` ensures that inodes are unique in the right DF
+    return stats.merge(labels, how='left', on='inode', validate='many_to_one')
+
 if __name__ == '__main__':
-    if len(argv) > 2:
+    if len(argv) > 3:
         lifetimes_csv = argv[2]
         stats_csv = argv[3]
     else:
         lifetimes_csv = stats_csv = None
+
+    if len(argv) == 3:
+        with_labels_csv = argv[2]
+    else:
+        with_labels_csv = None
 
     with open(argv[1], "r") as f:
         entries = do_parse_lines(f.readlines())
         filtered = filter_cache(entries)
         grouped = group_by_inode(filtered)
 
-        lifetimes = file_lifetimes(grouped)
-        print(lifetimes.describe())
-        if lifetimes_csv:
-            lifetimes.to_csv(lifetimes_csv, index=False)
+        if with_labels_csv is None:
+            lifetimes = file_lifetimes(grouped)
+            print(lifetimes.describe())
+            if lifetimes_csv:
+                lifetimes.to_csv(lifetimes_csv, index=False)
 
-        stats = file_io_stats_per_sec(grouped)
-        print(stats.describe())
-        if stats_csv:
-            stats.to_csv(stats_csv, index=False)
+            stats = file_io_stats_per_sec(grouped)
+            print(stats.describe())
+            if stats_csv:
+                stats.to_csv(stats_csv, index=False)
+        else:
+            stats_with_labels = file_io_stats_and_labels_per_sec(grouped)
+            stats_with_labels.to_csv(with_labels_csv, index=False)
