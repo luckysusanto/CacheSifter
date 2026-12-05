@@ -1,0 +1,280 @@
+import argparse
+import copy
+import random
+from pathlib import Path
+
+import torch
+from sklearn.metrics import classification_report
+from sklearn.model_selection import train_test_split
+
+from attention import Attention
+from traces import CACHE_DIRECTORIES, group_by_inode, parse_lines
+
+def load_examples(paths, stage, max_operations):
+    # the stage argument determines which classifier this training run builds
+    window_ms = 20000 if stage == 1 else 60000
+    examples = []
+
+    # counter for excluded (skipped) files
+    skipped = {
+        "duration_less_than_90_after_first_operation": 0,
+        "is_BAR": 0, 
+        "too_many_operations": 0
+    }
+
+    for path in dict.fromkeys(str(Path(p).resolve()) for p in paths):
+        entries = []
+        trace_end = 0
+
+        with open(path) as stream:
+            for entry in parse_lines(stream):
+                trace_end = max(trace_end, entry.timestamp)
+
+                if entry.path.startswith(CACHE_DIRECTORIES):
+                    entries.append(entry)
+
+        for inode, history in group_by_inode(entries).items():
+            # sort each file's operations by time
+            history.sort(key=lambda entry: entry.timestamp)
+            first = history[0].timestamp
+
+            if trace_end - first <= 90000:
+                skipped['duration_less_than_90_after_first_operation'] += 1
+                continue
+
+            lifetime_ms = history[-1].timestamp - first
+
+            if stage == 2 and lifetime_ms < 30000:
+                skipped['is_BAR'] += 1
+                continue
+
+            # assign a label using its full observed history
+            if stage == 1:
+                label = int(lifetime_ms >= 30000)
+            else:
+                label = int(lifetime_ms > 90000)
+
+            # build the input from only the 
+            observed = [
+                entry for entry in history
+                if entry.timestamp - first < window_ms
+            ]
+
+            if len(observed) > max_operations:
+                skipped["too_many_operations"] += 1
+                continue
+
+            rows = []
+            previous = first
+
+            # convert each observed operation into a row of four features
+            # [is_write, offset, io_size, time_gap_ms]
+            for entry in observed:
+                rows.append([
+                    int(entry.vfs_kind == "vfs_w"),
+                    entry.offset,
+                    entry.io_size,
+                    entry.timestamp - previous
+                ])
+                previous = entry.timestamp
+
+            operations = torch.tensor(rows, dtype=torch.float32)
+
+            if not torch.isfinite(operations).all() or (operations < 0).any():
+                raise ValueError(f"somethig wrong")
+
+            examples.append(((path, inode), operations, label))
+
+    print(f"Kept {len(examples)} files. Excluded: {skipped}")
+    return examples
+
+def split_examples(examples, seed):
+    labels = [example[2] for example in examples]
+
+    if set(labels) != {0, 1}:
+        raise ValueError("Need examples from both classes")
+
+    # stratify to preserve class proportions
+    try:
+        train, remaining = train_test_split(
+            examples,
+            test_size=0.3,
+            random_state=seed,
+            stratify=labels,
+        )
+
+        validation, test = train_test_split(
+            remaining,
+            test_size=0.5,
+            random_state=seed,
+            stratify=[example[2] for example in remaining],
+        )
+
+    except ValueError as error:
+        raise ValueError(
+            "Need more files for the 70/15/15 split"
+        ) from error
+
+    return train, validation, test
+
+# torch.no_grad() tells PyTorch not to record operations for backprop
+# predictions and losses are calculated normally
+# but without building the computation graph
+@torch.no_grad()
+def evaluate(model, examples, loss_function):
+    model.eval()
+    total_loss = 0.0
+    predictions = []
+    labels = []
+
+    for _, operations, label in examples:
+        scores, _ = model(operations)
+        target = torch.tensor([label], dtype=torch.long)
+
+        total_loss += loss_function(scores.unsqueeze(0), target).item()
+        predictions.append(scores.argmax().item())
+        labels.append(label)
+
+    return total_loss / len(examples), labels, predictions
+
+def main():
+    parser = argparse.ArgumentParser()
+    # accept one or more values
+    parser.add_argument("traces", nargs="+")
+    parser.add_argument("--stage", type=int, choices=[1, 2], default=1)
+    parser.add_argument("--epochs", type=int, default=10)
+    parser.add_argument("--lr", type=float, default=0.001)
+    parser.add_argument("--seed", type=int, default=42)
+    # limits how many recorded file operations an example can contain 
+    # within its observation window
+    # 2048 is good
+    parser.add_argument("--max-operations", type=int, default=512)
+    
+    args = parser.parse_args()
+
+    # check that certain values are positive
+    if args.epochs < 1 or args.max_operations < 1 or args.lr <= 0:
+        parser.error("epochs, max-operations and lr must be positive")
+
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    torch.set_num_threads(1)
+
+    examples = load_examples(args.traces, args.stage, args.max_operations)
+    train, validation, test = split_examples(examples, args.seed)
+
+    splits = {
+        "train": train,
+        "validation": validation,
+        "test": test
+    }
+
+    # print how many examples belong
+    # to each class in each dataset split
+    # each example looks like this: (file_id, operations, label)
+    # example[2] accesses its label
+    for name, data in splits.items():
+        print(name, {
+            label: sum(example[2] == label for example in data)
+            for label in (0, 1)
+        })
+
+    # hidden size by default is 16
+    model = Attention()
+    # my batch size is 1 file lol, try full-batch and mini-batch later 
+    optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
+    # we pass the raw scores to CEloss, which applies softmax to calculate probabilities
+    loss_function = torch.nn.CrossEntropyLoss()
+
+    best_loss = float("inf")
+    best_state = None
+    best_epoch = None
+
+    for epoch in range(1, args.epochs + 1):
+        # .train(), .eval() and .parameters() are inherited
+        # by Attention class from nn.Module
+        # model.train() sets the training mode
+        # (for example, we want to enable dropout for training but disable for inference)
+        model.train()
+        # a fixed order of training examples can repeatedly push the model
+        # in the same cycle (processing all examples from one class and then
+        # all examples from another can produce alternating pressure toward the two classes)
+        random.shuffle(train)
+        total_loss = 0.0
+
+        for _, operations, label in train:
+            # clears the gradient left over from the previous training example
+            optimizer.zero_grad()
+
+            scores, _ = model(operations)
+            target = torch.tensor([label], dtype=torch.long)
+            # unsqueeze adds a batch dimension
+            # so that each row represents one training example
+            # (our mini-batch contains a single training example, for now)
+            loss = loss_function(scores.unsqueeze(0), target)
+
+            if not torch.isfinite(loss):
+                raise ValueError("Nonfinite training loss")
+
+            loss.backward()
+            # scales down the stored gradients if their combined 
+            # magnitude exceeds 1.0
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+
+            optimizer.step()
+
+            # extract the loss value
+            total_loss += loss.item()
+
+        validation_loss, _, _ = evaluate(
+            model, validation, loss_function
+        )
+
+        print(
+            f"Epoch {epoch}: train={total_loss / len(train):.4f}, "
+            f"validation={validation_loss:.4f}"
+        )
+
+        if validation_loss < best_loss:
+            best_loss = validation_loss
+            best_state = copy.deepcopy(model.state_dict())
+            best_epoch = epoch
+
+    if best_state is None:
+        raise RuntimeError("No finite validation loss")
+
+    model.load_state_dict(best_state)
+    _, labels, predictions = evaluate(model, test, loss_function)
+
+    names = (
+        ["BAR", "non-BAR"]
+        if args.stage == 1
+        else ["transient", "long-lived"]
+    )
+
+    print(f"Attention test results, selected epoch {best_epoch}:")
+    print(classification_report(
+        labels,
+        predictions,
+        labels=[0, 1],
+        target_names=names,
+        zero_division=0
+    ))
+
+    output = f"attention-stage{args.stage}.pt"
+    torch.save({
+        "model_state": best_state,
+        "config": vars(args),
+        "best_epoch": best_epoch,
+        "class_names": names,
+        "split_ids": {
+            name: [example[0] for example in data]
+            for name, data in splits.items()
+        },
+    }, output)
+
+    print(f"Saved {output}")
+    
+
+if __name__ == "__main__":
+    main()
