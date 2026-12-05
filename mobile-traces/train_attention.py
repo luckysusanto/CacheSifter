@@ -149,7 +149,9 @@ def main():
     # within its observation window
     # 2048 is good
     parser.add_argument("--max-operations", type=int, default=512)
-    
+    parser.add_argument("--output", default=None)
+    parser.add_argument("--evaluate-test", action="store_true")
+
     args = parser.parse_args()
 
     # check that certain values are positive
@@ -244,7 +246,6 @@ def main():
         raise RuntimeError("No finite validation loss")
 
     model.load_state_dict(best_state)
-    _, labels, predictions = evaluate(model, test, loss_function)
 
     names = (
         ["BAR", "non-BAR"]
@@ -252,16 +253,33 @@ def main():
         else ["transient", "long-lived"]
     )
 
-    print(f"Attention test results, selected epoch {best_epoch}:")
-    print(classification_report(
-        labels,
-        predictions,
-        labels=[0, 1],
-        target_names=names,
-        zero_division=0
-    ))
+    # compare experiments using training and validation results.
+    # evaluate the test set only when explicitly requested.
+    report_splits = {"train": train, "validation": validation}
+    if args.evaluate_test:
+        report_splits["test"] = test
 
-    output = f"attention-stage{args.stage}.pt"
+    for split_name, data in report_splits.items():
+        loss_value, labels, predictions = evaluate(
+            model, data, loss_function
+        )
+
+        print(
+            f"{split_name} results, selected epoch {best_epoch}, "
+            f"loss={loss_value:.4f}:"
+        )
+        print(classification_report(
+            labels,
+            predictions,
+            labels=[0, 1],
+            target_names=names,
+            digits=4,
+            zero_division=0,
+        ))
+
+    output = args.output or f"attention-stage{args.stage}.pt"
+    Path(output).parent.mkdir(parents=True, exist_ok=True)
+
     torch.save({
         "model_state": best_state,
         "config": vars(args),
