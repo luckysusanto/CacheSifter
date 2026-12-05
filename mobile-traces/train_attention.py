@@ -157,8 +157,17 @@ def main():
     parser.add_argument("--split-seed", type=int, default=42)
     parser.add_argument("--classifier-size", type=int, default=32)
     parser.add_argument("--fit-subset", type=int, default=0)
+    parser.add_argument("--optimizer", choices=["adam", "sgd"], default="adam")
+    parser.add_argument("--momentum", type=float, default=0.9)
+    parser.add_argument("--lr-decay", action="store_true")
+    parser.add_argument("--decay-step", type=int, default=5)
+    parser.add_argument("--decay-gamma", type=float, default=0.5)
+    parser.add_argument("--batch-norm", action="store_true")
 
     args = parser.parse_args()
+
+    if args.batch_norm and args.batch_size < 2:
+        parser.error("batch normalization requires batch-size >= 2")
 
     if args.batch_size < 1:
         parser.error("batch-size must be positive!")
@@ -168,6 +177,12 @@ def main():
 
     if args.fit_subset < 0:
         parser.error("fit-subset must be > 0")
+
+    if not 0 <= args.momentum < 1:
+        parser.error("momentum must be >= 0 & < 1")
+
+    if not 0 < args.decay_gamma < 1:
+        parser.error("decay-gamma must be between 0 and 1")
 
     print("Configuration:", vars(args))
 
@@ -232,9 +247,33 @@ def main():
         })
 
     # hidden size by default is 16
-    model = Attention(classifier_size=args.classifier_size)
+    if args.batch_norm and len(train) < 2:
+        raise ValueError(
+            "Batch normalization needs at least two training files"
+        )
+
+    model = Attention(
+        classifier_size=args.classifier_size,
+        batch_norm=args.batch_norm,
+    )
+    
     # my batch size is 1 file lol, try full-batch and mini-batch later 
-    optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
+    if args.optimizer == "adam":    
+        optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
+    else:
+        optimizer = torch.optim.SGD(
+            model.parameters(),
+            lr=args.lr,
+            momentum=args.momentum
+        )
+
+    scheduler = None
+    if args.lr_decay:
+        scheduler = torch.optim.lr_scheduler.StepLR(
+            optimizer, 
+            step_size=args.decay_step,
+            gamma=args.decay_gamma,
+        )
     # we pass the raw scores to CEloss, which applies softmax to calculate probabilities
     loss_function = torch.nn.CrossEntropyLoss()
 
@@ -254,7 +293,7 @@ def main():
         random.shuffle(train)
         total_loss = 0.0
 
-        for start in range(0, len(train), args.batch_size):
+        """for start in range(0, len(train), args.batch_size):
             # divide the training set into batches 
             batch = train[start:start + args.batch_size]
             # reset gradient for each batch
@@ -275,6 +314,50 @@ def main():
                 total_loss += loss.item()
 
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step()"""
+
+        batches = [
+            train[start:start+args.batch_size]
+            for start in range(0, len(train), args.batch_size)
+        ]
+
+        # BN can't train on a single file, so if there is one 
+        # merge a final one-file batch into the preceding batch
+        if (
+            args.batch_size > 1
+            and len(batches) > 1
+            and len(batches[-1]) == 1
+        ):
+            batches[-2].extend(batches[-1])
+            batches.pop()
+
+        for batch in batches:
+            optimizer.zero_grad()
+
+            histories = [
+                operations for _, operations, _ in batch
+            ]
+
+            targets = torch.tensor(
+                [label for _, _, label in batch],
+                dtype=torch.long,
+            )
+
+            scores = model.forward_batch(histories)
+            loss = loss_function(scores, targets)
+
+            if not torch.isfinite(loss):
+                raise ValueError("Nonfinite training loss")
+
+            # CELoss already averages over the batch so no need
+            # to divide by n
+            loss.backward()
+
+            total_loss += loss.item() * len(batch)
+
+            torch.nn.utils.clip_grad_norm_(
+                model.paramters(), 1.0
+            )
             optimizer.step()
 
         # evaluate training loss at the end of each epoch
@@ -289,6 +372,7 @@ def main():
 
         message = (
             f"Epoch {epoch}: "
+            f"lr={optimizer.param_groups[0]['lr']:.6g}, "
             f"train_online={total_loss / len(train):.4f}, "
             f"train_eval={train_eval_loss:.4f}, "
             f"train_accuracy={train_accuracy:.4f}"
@@ -316,7 +400,9 @@ def main():
             best_loss = selection_loss
             best_state = copy.deepcopy(model.state_dict())
             best_epoch = epoch
-        
+
+        if scheduler is not None:
+            scheduler.step()
        
     if best_state is None:
         raise RuntimeError("No finite validation loss")
