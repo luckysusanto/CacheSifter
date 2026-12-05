@@ -9,13 +9,13 @@ import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
 STAGES = {
-    1: {'K': 20, 'target': 'is_bar'},
-    2: {'K': 60, 'target': 'is_long'}
+    1: {'K': 20, 'target': 'is_BAR'},
+    2: {'K': 60, 'target': 'is_LL'}
 }
 COLS = [
-    'read_amount',
+    'read_size',
     'read_count',
-    'write_amount',
+    'write_size',
     'write_count'
 ]
 SPLITS = [
@@ -61,25 +61,25 @@ def handle_data(stage, strat, raw_path, labels_path):
 
     # cut to the first K seconds + attach lables
     window = raw[raw['k'] <= K]
-    df = window.merge(labels, on='id') # [CHANGE ME]
+    df = window.merge(labels, on='inode') # [CHANGE ME]
     if stage == 2:
-        df = df[df['is_bar'] == 0]
-    df = df.sort_values(['id', 'k'])
+        df = df[df['is_BAR'] == 0]
+    df = df.sort_values(['inode', 'k'])
 
-    rows_per_file = df.groupby('id').size()
+    rows_per_file = df.groupby('inode').size()
     assert (rows_per_file == K).all(), "Time length per match did not match"
 
     # Do per-second change or cumulative counters?
     # per-second change 
     assert strat in ['delta', 'cumulative'], "strat should be delta or comulative"
     if strat == 'delta':
-        feats = df.groupby('id')[COLS].diff().fillna(df[COLS]) # Calculate diff, first entry is na, so, fill with original values
+        feats = df.groupby('inode')[COLS].diff().fillna(df[COLS]) # Calculate diff, first entry is na, so, fill with original values
     elif strat == 'cumulative':
         feats = df[COLS]
     n_files = len(rows_per_file)
     X = np.log1p(feats.to_numpy(np.float32)).reshape(n_files, K, len(COLS)) 
 
-    per_file = df.groupby('id', sort=True).agg(
+    per_file = df.groupby('inode', sort=True).agg(
         file_size=('file_size', 'max'),
         y=(target, 'first'),
         split=('split', 'first')
