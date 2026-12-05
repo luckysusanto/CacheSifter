@@ -38,6 +38,8 @@ def load_examples(paths, stage, max_operations):
             history.sort(key=lambda entry: entry.timestamp)
             first = history[0].timestamp
 
+            # exclude a file if the recording ends 90 seconds
+            # or less after its first recorded operation
             if trace_end - first <= 90000:
                 skipped['duration_less_than_90_after_first_operation'] += 1
                 continue
