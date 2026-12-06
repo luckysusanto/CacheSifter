@@ -167,7 +167,8 @@ def main():
     parser.add_argument("--min-lr", type=float, default=0.0)
     # how many unsuccessful epochs we allow before stopping
     parser.add_argument("--patience", type=int, default=0)
-
+    parser.add_argument("--class-weights", action="store_true")
+    
     args = parser.parse_args()
 
     if args.batch_norm and args.batch_size < 2:
@@ -288,7 +289,29 @@ def main():
             gamma=args.decay_gamma,
         )
     # we pass the raw scores to CEloss, which applies softmax to calculate probabilities
-    loss_function = torch.nn.CrossEntropyLoss()
+    class_weights = None
+
+    if args.class_weights:
+        counts = torch.tensor([
+            sum(label == class_id for _, _, label in train)
+            for class_id in (0, 1)
+        ], dtype=torch.float32)
+
+        if (counts == 0).any():
+            raise ValueError(
+                "Class weighting requires both training classes"
+            )
+
+        class_weights = len(train) / (2 * counts)
+
+        print("Training class counts:", counts.tolist())
+        print("Class weights:", class_weights.tolist())
+    
+    loss_function = torch.nn.CrossEntropyLoss(
+        weight=class_weights
+    )
+
+    evaluation_loss = torch.nn.CrossEntropyLoss()
 
     best_loss = float("inf")
     best_state = None
@@ -380,7 +403,7 @@ def main():
 
         # evaluate training loss at the end of each epoch
         train_eval_loss, labels, predictions = evaluate(
-            model, train, loss_function
+            model, train, evaluation_loss
         )
 
         train_accuracy = sum(
@@ -402,7 +425,7 @@ def main():
         else:
             # Normal experiment: select using validation performance
             validation_loss, _, _ = evaluate(
-                model, validation, loss_function
+                model, validation, evaluation_loss
             )
             selection_loss = validation_loss
             message += f", validation={validation_loss:.4f}"
@@ -482,7 +505,7 @@ def main():
 
     for split_name, data in report_splits.items():
         loss_value, labels, predictions = evaluate(
-            model, data, loss_function
+            model, data, evaluation_loss
         )
 
         print(
