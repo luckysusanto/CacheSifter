@@ -1,0 +1,50 @@
+Configuration: {'traces': ['../Sources/traces/candycrush2h.txt', '../Sources/traces/chrome2h.txt', '../Sources/traces/earth2h.txt', '../Sources/traces/facebook2h.txt', '../Sources/traces/firefox2h.txt', '../Sources/traces/map2h.txt', '../Sources/traces/tiktok2h.txt', '../Sources/traces/twitter2h.txt', '../Sources/traces/youtube2h.txt', '../Sources/traces/zombie2h.txt'], 'stage': 2, 'epochs': 100, 'lr': 0.003, 'seed': 42, 'max_operations': 2048, 'output': 'results/attention/stage2-long-training/20261207-020652/model.pt', 'evaluate_test': False, 'batch_size': 32, 'split_seed': 42, 'classifier_size': 64, 'fit_subset': 0, 'optimizer': 'adam', 'momentum': 0.9, 'lr_decay': True, 'decay_step': 5, 'decay_gamma': 0.5, 'batch_norm': False, 'min_lr': 0.000375, 'patience': 10}
+Kept 9634 files. Excluded: {'duration_less_than_90_after_first_operation': 304, 'is_BAR': 20105, 'too_many_operations': 19}
+train {0: 657, 1: 6086}
+validation {0: 141, 1: 1304}
+test {0: 141, 1: 1305}
+Epoch 1: lr=0.003, train_online=0.2740, train_eval=0.2559, train_accuracy=0.9075, validation=0.2374
+Epoch 2: lr=0.003, train_online=0.2631, train_eval=0.2566, train_accuracy=0.9075, validation=0.2439
+Epoch 3: lr=0.003, train_online=0.2525, train_eval=0.2460, train_accuracy=0.9138, validation=0.2253
+Epoch 4: lr=0.003, train_online=0.2486, train_eval=0.2458, train_accuracy=0.9094, validation=0.2423
+Epoch 5: lr=0.003, train_online=0.2466, train_eval=0.2437, train_accuracy=0.9122, validation=0.2390
+Epoch 6: lr=0.0015, train_online=0.2409, train_eval=0.2367, train_accuracy=0.9121, validation=0.2271
+Epoch 7: lr=0.0015, train_online=0.2397, train_eval=0.2354, train_accuracy=0.9131, validation=0.2260
+Epoch 8: lr=0.0015, train_online=0.2369, train_eval=0.2330, train_accuracy=0.9150, validation=0.2263
+Epoch 9: lr=0.0015, train_online=0.2361, train_eval=0.2346, train_accuracy=0.9143, validation=0.2300
+Epoch 10: lr=0.0015, train_online=0.2350, train_eval=0.2306, train_accuracy=0.9137, validation=0.2261
+Epoch 11: lr=0.00075, train_online=0.2315, train_eval=0.2306, train_accuracy=0.9147, validation=0.2253
+Epoch 12: lr=0.00075, train_online=0.2302, train_eval=0.2285, train_accuracy=0.9144, validation=0.2237
+Epoch 13: lr=0.00075, train_online=0.2295, train_eval=0.2262, train_accuracy=0.9135, validation=0.2233
+Epoch 14: lr=0.00075, train_online=0.2287, train_eval=0.2260, train_accuracy=0.9135, validation=0.2247
+Epoch 15: lr=0.00075, train_online=0.2283, train_eval=0.2250, train_accuracy=0.9135, validation=0.2239
+Epoch 16: lr=0.000375, train_online=0.2262, train_eval=0.2256, train_accuracy=0.9158, validation=0.2265
+Epoch 17: lr=0.000375, train_online=0.2256, train_eval=0.2244, train_accuracy=0.9147, validation=0.2246
+Epoch 18: lr=0.000375, train_online=0.2258, train_eval=0.2257, train_accuracy=0.9161, validation=0.2254
+Epoch 19: lr=0.000375, train_online=0.2255, train_eval=0.2237, train_accuracy=0.9146, validation=0.2250
+Epoch 20: lr=0.000375, train_online=0.2250, train_eval=0.2239, train_accuracy=0.9147, validation=0.2261
+Epoch 21: lr=0.000375, train_online=0.2249, train_eval=0.2234, train_accuracy=0.9158, validation=0.2263
+Epoch 22: lr=0.000375, train_online=0.2252, train_eval=0.2262, train_accuracy=0.9152, validation=0.2296
+Epoch 23: lr=0.000375, train_online=0.2248, train_eval=0.2228, train_accuracy=0.9147, validation=0.2264
+Early stopping at epoch 23. Best epoch: 13, loss: 0.2233
+train results, selected epoch 13, loss=0.2262:
+              precision    recall  f1-score   support
+
+   transient     0.6682    0.2237    0.3352       657
+  long-lived     0.9218    0.9880    0.9538      6086
+
+    accuracy                         0.9135      6743
+   macro avg     0.7950    0.6059    0.6445      6743
+weighted avg     0.8971    0.9135    0.8935      6743
+
+validation results, selected epoch 13, loss=0.2233:
+              precision    recall  f1-score   support
+
+   transient     0.7000    0.2979    0.4179       141
+  long-lived     0.9285    0.9862    0.9565      1304
+
+    accuracy                         0.9190      1445
+   macro avg     0.8143    0.6420    0.6872      1445
+weighted avg     0.9062    0.9190    0.9039      1445
+
+Saved results/attention/stage2-long-training/20261207-020652/model.pt

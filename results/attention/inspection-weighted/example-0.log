@@ -1,0 +1,13 @@
+Kept 80 files. Excluded: {'duration_less_than_90_after_first_operation': 0, 'is_BAR': 0, 'too_many_operations': 0}
+Checkpoint epoch: 8
+File: ('/Users/alimuratov/ObsidianVaults/Vault-v3/Semester A Part 2/AI7102 Deep Learning/Project/Sources/traces/candycrush2h.txt', 29304)
+Original label: BAR
+Later repeated reads: [2]
+Original: P(BAR)=0.3625, P(non-BAR)=0.6375
+Repeated reads moved: P(BAR)=0.4599, P(non-BAR)=0.5401
+All offsets shifted: P(BAR)=0.7259, P(non-BAR)=0.2741
+0: time=0.000s, W, offset=0, size=408
+1: time=0.014s, R, offset=0, size=408
+2: time=0.015s, R, offset=0, size=408
+3: time=0.015s, W, offset=0, size=363
+Saved results/attention/inspection-weighted/example-0.png

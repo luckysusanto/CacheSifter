@@ -1,0 +1,35 @@
+Kept 29725 files. Excluded: {'duration_less_than_90_after_first_operation': 304, 'is_BAR': 0, 'too_many_operations': 33}
+train {0: 14059, 1: 6748}
+validation {0: 3013, 1: 1446}
+test {0: 3013, 1: 1446}
+Epoch 1: train=0.8616, validation=0.8097
+Epoch 2: train=0.8447, validation=0.8559
+Epoch 3: train=0.8840, validation=0.9321
+Epoch 4: train=0.9215, validation=0.9192
+Epoch 5: train=0.9378, validation=0.9592
+Epoch 6: train=0.9496, validation=0.9603
+Epoch 7: train=0.9555, validation=0.9474
+Epoch 8: train=0.9605, validation=0.9988
+Epoch 9: train=0.9607, validation=0.9481
+Epoch 10: train=0.9599, validation=0.9279
+train results, selected epoch 1, loss=0.7962:
+              precision    recall  f1-score   support
+
+         BAR     0.7754    0.9541    0.8555     14059
+     non-BAR     0.8161    0.4243    0.5583      6748
+
+    accuracy                         0.7823     20807
+   macro avg     0.7958    0.6892    0.7069     20807
+weighted avg     0.7886    0.7823    0.7591     20807
+
+validation results, selected epoch 1, loss=0.8097:
+              precision    recall  f1-score   support
+
+         BAR     0.7669    0.9502    0.8488      3013
+     non-BAR     0.7934    0.3983    0.5304      1446
+
+    accuracy                         0.7712      4459
+   macro avg     0.7802    0.6743    0.6896      4459
+weighted avg     0.7755    0.7712    0.7455      4459
+
+Saved results/attention/lr0001/model.pt
