@@ -4,3 +4,7 @@ Mobile applications often maintain downloaded data as cache files in local stora
 
 
 The repository includes the source codes of CacheSifter for Huawei P9. 
+
+## Attention experiments
+
+See [the attention experiment guide](mobile-traces/README-attention.md) for setup, short experiment descriptions, and commands to reproduce the comparisons.
