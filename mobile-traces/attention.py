@@ -8,7 +8,7 @@ class Attention(nn.Module):
     # define the attention model layers (without specifying how data)
     # moves between the layers
     # hidden_size=16 sets the default internal representation size
-    def __init__(self, hidden_size=16):
+    def __init__(self, hidden_size=16, classifier_size=32, batch_norm=False):
         super().__init__()
 
         # each nn.Linear(5, 16) learns to transform 5 input numbers
@@ -22,14 +22,17 @@ class Attention(nn.Module):
         self.value = nn.Linear(5, hidden_size)
 
         # this transforms a 16-number representation into two class (raw) scores
-        self.classifier = nn.Linear(hidden_size, 2)
+        self.classifier = nn.Sequential(
+            nn.Linear(hidden_size, classifier_size),
+            nn.BatchNorm1d(classifier_size) if batch_norm else nn.Identity(),
+            nn.ReLU(),
+            nn.Linear(classifier_size, 2),
+        )
 
-    def forward(self, operations):
+    def encode(self, operations):
         """
-        Process one file's sequence of operations
-        Input: float32 tensor [N, 4] 
-        Columns: is_write, offset, io_size, time_gap_ms
-        Returns: two raw class scores and attention weights
+        Convert file operations into a file vector
+        Return the file vector and attention weights
         """
         # operations columns: is_write, offset, io_size, time_gap_ms
         # extract the read/write flags
@@ -75,5 +78,22 @@ class Attention(nn.Module):
         contextual_operations = weights @ values
         file_vector = contextual_operations.mean(dim=0)
 
+        return file_vector, weights
+    
         class_scores = self.classifier(file_vector)
         return class_scores, weights
+
+    def forward(self, operations):
+        file_vector, weights = self.encode(operations)
+
+        class_scores = self.classifier(file_vector.unsqueeze(0)).squeeze(0)
+
+        return class_scores, weights
+
+    def forward_batch(self, histories):
+        file_vectors = torch.stack([
+            self.encode(operations)[0]
+            for operations in histories
+        ])
+
+        return self.classifier(file_vectors)

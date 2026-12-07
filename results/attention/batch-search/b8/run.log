@@ -1,0 +1,36 @@
+Configuration: {'traces': ['../Sources/traces/candycrush2h.txt', '../Sources/traces/chrome2h.txt', '../Sources/traces/earth2h.txt', '../Sources/traces/facebook2h.txt', '../Sources/traces/firefox2h.txt', '../Sources/traces/map2h.txt', '../Sources/traces/tiktok2h.txt', '../Sources/traces/twitter2h.txt', '../Sources/traces/youtube2h.txt', '../Sources/traces/zombie2h.txt'], 'stage': 1, 'epochs': 10, 'lr': 0.001, 'seed': 42, 'max_operations': 2048, 'output': 'results/attention/batch-search/b8/model.pt', 'evaluate_test': False, 'batch_size': 8, 'split_seed': 42}
+Kept 29725 files. Excluded: {'duration_less_than_90_after_first_operation': 304, 'is_BAR': 0, 'too_many_operations': 33}
+train {0: 14059, 1: 6748}
+validation {0: 3013, 1: 1446}
+test {0: 3013, 1: 1446}
+Epoch 1: train=0.4920, validation=0.5538
+Epoch 2: train=0.4769, validation=0.4766
+Epoch 3: train=0.4695, validation=0.4659
+Epoch 4: train=0.4627, validation=0.4810
+Epoch 5: train=0.4603, validation=0.4556
+Epoch 6: train=0.4602, validation=0.4581
+Epoch 7: train=0.4562, validation=0.4532
+Epoch 8: train=0.4535, validation=0.4558
+Epoch 9: train=0.4523, validation=0.4499
+Epoch 10: train=0.4512, validation=0.4697
+train results, selected epoch 9, loss=0.4427:
+              precision    recall  f1-score   support
+
+         BAR     0.8238    0.9298    0.8736     14059
+     non-BAR     0.8002    0.5858    0.6764      6748
+
+    accuracy                         0.8182     20807
+   macro avg     0.8120    0.7578    0.7750     20807
+weighted avg     0.8162    0.8182    0.8097     20807
+
+validation results, selected epoch 9, loss=0.4499:
+              precision    recall  f1-score   support
+
+         BAR     0.8177    0.9333    0.8717      3013
+     non-BAR     0.8029    0.5664    0.6642      1446
+
+    accuracy                         0.8143      4459
+   macro avg     0.8103    0.7498    0.7680      4459
+weighted avg     0.8129    0.8143    0.8044      4459
+
+Saved results/attention/batch-search/b8/model.pt

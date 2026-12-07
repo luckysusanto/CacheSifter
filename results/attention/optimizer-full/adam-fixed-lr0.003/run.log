@@ -1,0 +1,46 @@
+Configuration: {'traces': ['../Sources/traces/candycrush2h.txt', '../Sources/traces/chrome2h.txt', '../Sources/traces/earth2h.txt', '../Sources/traces/facebook2h.txt', '../Sources/traces/firefox2h.txt', '../Sources/traces/map2h.txt', '../Sources/traces/tiktok2h.txt', '../Sources/traces/twitter2h.txt', '../Sources/traces/youtube2h.txt', '../Sources/traces/zombie2h.txt'], 'stage': 1, 'epochs': 20, 'lr': 0.003, 'seed': 42, 'max_operations': 2048, 'output': 'results/attention/optimizer-full/adam-fixed-lr0.003/model.pt', 'evaluate_test': False, 'batch_size': 32, 'split_seed': 42, 'classifier_size': 64, 'fit_subset': 0, 'optimizer': 'adam', 'momentum': 0.9, 'lr_decay': False, 'decay_step': 5, 'decay_gamma': 0.5}
+Kept 29725 files. Excluded: {'duration_less_than_90_after_first_operation': 304, 'is_BAR': 0, 'too_many_operations': 33}
+train {0: 14059, 1: 6748}
+validation {0: 3013, 1: 1446}
+test {0: 3013, 1: 1446}
+Epoch 1: lr=0.003, train_online=0.4926, train_eval=0.4714, train_accuracy=0.7908, validation=0.4805
+Epoch 2: lr=0.003, train_online=0.4639, train_eval=0.4495, train_accuracy=0.8129, validation=0.4589
+Epoch 3: lr=0.003, train_online=0.4531, train_eval=0.4458, train_accuracy=0.8171, validation=0.4506
+Epoch 4: lr=0.003, train_online=0.4482, train_eval=0.4475, train_accuracy=0.8166, validation=0.4524
+Epoch 5: lr=0.003, train_online=0.4473, train_eval=0.4359, train_accuracy=0.8189, validation=0.4412
+Epoch 6: lr=0.003, train_online=0.4439, train_eval=0.4451, train_accuracy=0.8132, validation=0.4492
+Epoch 7: lr=0.003, train_online=0.4449, train_eval=0.4343, train_accuracy=0.8183, validation=0.4398
+Epoch 8: lr=0.003, train_online=0.4414, train_eval=0.4590, train_accuracy=0.8055, validation=0.4625
+Epoch 9: lr=0.003, train_online=0.4401, train_eval=0.4389, train_accuracy=0.8189, validation=0.4424
+Epoch 10: lr=0.003, train_online=0.4399, train_eval=0.4419, train_accuracy=0.8162, validation=0.4473
+Epoch 11: lr=0.003, train_online=0.4393, train_eval=0.4384, train_accuracy=0.8168, validation=0.4461
+Epoch 12: lr=0.003, train_online=0.4400, train_eval=0.4386, train_accuracy=0.8177, validation=0.4442
+Epoch 13: lr=0.003, train_online=0.4382, train_eval=0.4386, train_accuracy=0.8177, validation=0.4437
+Epoch 14: lr=0.003, train_online=0.4396, train_eval=0.4301, train_accuracy=0.8208, validation=0.4342
+Epoch 15: lr=0.003, train_online=0.4375, train_eval=0.4379, train_accuracy=0.8191, validation=0.4437
+Epoch 16: lr=0.003, train_online=0.4382, train_eval=0.4394, train_accuracy=0.8185, validation=0.4446
+Epoch 17: lr=0.003, train_online=0.4379, train_eval=0.4436, train_accuracy=0.8191, validation=0.4509
+Epoch 18: lr=0.003, train_online=0.4379, train_eval=0.4362, train_accuracy=0.8179, validation=0.4442
+Epoch 19: lr=0.003, train_online=0.4373, train_eval=0.4329, train_accuracy=0.8188, validation=0.4375
+Epoch 20: lr=0.003, train_online=0.4362, train_eval=0.4355, train_accuracy=0.8179, validation=0.4401
+train results, selected epoch 14, loss=0.4301:
+              precision    recall  f1-score   support
+
+         BAR     0.8220    0.9380    0.8762     14059
+     non-BAR     0.8170    0.5768    0.6762      6748
+
+    accuracy                         0.8208     20807
+   macro avg     0.8195    0.7574    0.7762     20807
+weighted avg     0.8204    0.8208    0.8113     20807
+
+validation results, selected epoch 14, loss=0.4342:
+              precision    recall  f1-score   support
+
+         BAR     0.8161    0.9409    0.8741      3013
+     non-BAR     0.8193    0.5581    0.6639      1446
+
+    accuracy                         0.8168      4459
+   macro avg     0.8177    0.7495    0.7690      4459
+weighted avg     0.8171    0.8168    0.8059      4459
+
+Saved results/attention/optimizer-full/adam-fixed-lr0.003/model.pt
