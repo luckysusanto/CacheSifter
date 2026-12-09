@@ -1,3 +1,7 @@
+# AI Usage Disclosure
+
+ChatGPT assisted with implementing the self-attention model and refining the report text.
+
 # Attention experiments
 
 Run the commands from the repository root in Bash or Zsh, with the original traces in `../Sources/traces/` and the project's Python environment at `.venv`.
