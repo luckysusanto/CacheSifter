@@ -8,3 +8,8 @@ The repository includes the source codes of CacheSifter for Huawei P9.
 ## Attention experiments
 
 See [the attention experiment guide](mobile-traces/README-attention.md) for setup, short experiment descriptions, and commands to reproduce the comparisons.
+
+## Pretrained attention models and demo
+
+The [final attention checkpoints](checkpoints/attention/README.md) include commands to reproduce the reported scores
+

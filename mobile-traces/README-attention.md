@@ -490,4 +490,4 @@ caffeinate -i .venv/bin/python -u -B mobile-traces/train_attention.py \
   2>&1 | tee "$run_dir/run.log"
 ```
 
-The logs and source-commit files are under [results/attention](../results/attention) on `experiment/attention-class-weights`. Checkpoints (`.pt`) are ignored by Git and must be generated locally or shared separately.
+The logs and source-commit files are under [results/attention](../results/attention) on `experiment/attention-class-weights`. Historical checkpoints under `results/attention` remain ignored by Git. Both final class-weighted checkpoints are now included under [checkpoints/attention](../checkpoints/attention/README.md), with a small demo and commands to reproduce validation results or evaluate the saved test split without retraining.

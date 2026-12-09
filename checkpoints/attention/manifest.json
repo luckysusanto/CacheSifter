@@ -1,0 +1,14 @@
+{
+  "stage1.pt": {
+    "source_checkpoint": "results/attention/stage1-class-weights/20261207-150036/model.pt",
+    "source_commit": "18e2083566f420abfa94923f0a41f77650b11058",
+    "sha256": "7f5bcda2e02b4a11d35672163f2cec728d83c6e6e4eba86c67b6a852bf621be9",
+    "bytes": 339365
+  },
+  "stage2.pt": {
+    "source_checkpoint": "results/attention/stage2-class-weights/20261207-022244/model.pt",
+    "source_commit": "18e2083566f420abfa94923f0a41f77650b11058",
+    "sha256": "7fe82075a0b3889679dddbbb5e8bf25916c889551663324a056e0bc499eab019",
+    "bytes": 117797
+  }
+}
